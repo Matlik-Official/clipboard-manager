@@ -1,0 +1,17 @@
+node_modules/
+out/
+.webpack/
+
+# Electron Forge
+.vite/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local env
+.env
