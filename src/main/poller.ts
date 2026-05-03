@@ -36,9 +36,11 @@ export default class ClipboardPoller {
   }
 
   private _tick() {
+    const settings = loadSettings()
+
     const image = clipboard.readImage()
     if (!image.isEmpty()) {
-      if (loadSettings().captureImages) {
+      if (settings.captureImages) {
         const png = image.toPNG()
         if (png.length <= IMAGE_SIZE_LIMIT) {
           const hash = `${png.length}`

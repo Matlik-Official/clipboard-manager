@@ -127,8 +127,9 @@ function createTray() {
   })
 }
 
-function registerShortcut() {
-  const shortcut = process.platform === 'darwin' ? 'Cmd+Shift+V' : 'Ctrl+Shift+V'
+function registerShortcut(hotkey?: string) {
+  globalShortcut.unregisterAll()
+  const shortcut = hotkey ?? settingsStore.load().hotkey
   globalShortcut.register(shortcut, () => {
     if (mainWindow?.isVisible()) hideOverlay()
     else showOverlay()
@@ -173,7 +174,10 @@ function registerIpcHandlers() {
   ipcMain.handle('settings:get', () => settingsStore.load())
 
   ipcMain.handle('settings:set', (_event, patch: Partial<settingsStore.Settings>) => {
-    return settingsStore.patch(patch)
+    const next = settingsStore.patch(patch)
+    if ('hotkey' in patch) registerShortcut(next.hotkey)
+    if ('launchAtLogin' in patch) app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
+    return next
   })
 
   ipcMain.handle('settings:version', () => app.getVersion())
@@ -209,9 +213,12 @@ app.whenReady().then(() => {
   uiohook = hook
   uiohook.start()
 
+  const initialSettings = settingsStore.load()
+  app.setLoginItemSettings({ openAtLogin: initialSettings.launchAtLogin })
+
   createWindow()
   createTray()
-  registerShortcut()
+  registerShortcut(initialSettings.hotkey)
   registerIpcHandlers()
 
   poller = new ClipboardPoller(db, () => mainWindow)

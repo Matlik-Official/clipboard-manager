@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import type { Settings } from './types'
-import { Clipboard, Trash2, Image, Hash, Info, X } from 'lucide-react'
+import { Clipboard, Trash2, Image, Hash, Info, X, Keyboard, LogIn } from 'lucide-react'
 
 const api = window.settings
 
@@ -37,13 +37,19 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
   )
 }
 
+const VALID_HOTKEY = /^(Ctrl|Cmd|Alt|Shift)\+(\w+)(\+\w+)*$/i
+
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [version, setVersion] = useState('')
   const [cleared, setCleared] = useState(false)
+  const [hotkeyInput, setHotkeyInput] = useState('')
+  const [hotkeyError, setHotkeyError] = useState('')
+  const [hotkeyRecording, setHotkeyRecording] = useState(false)
+  const hotkeyRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    api.get().then(setSettings)
+    api.get().then((s) => { setSettings(s); setHotkeyInput(s.hotkey) })
     api.getVersion().then(setVersion)
   }, [])
 
@@ -57,6 +63,32 @@ export default function App() {
     setCleared(true)
     setTimeout(() => setCleared(false), 2000)
   }
+
+  function handleHotkeyKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.key === 'Escape') { setHotkeyRecording(false); setHotkeyInput(settings!.hotkey); return }
+    if (['Control', 'Meta', 'Alt', 'Shift'].includes(e.key)) return
+
+    const parts: string[] = []
+    if (e.ctrlKey) parts.push('Ctrl')
+    if (e.metaKey) parts.push('Cmd')
+    if (e.altKey) parts.push('Alt')
+    if (e.shiftKey) parts.push('Shift')
+    const key = e.key.length === 1 ? e.key.toUpperCase() : e.key
+    parts.push(key)
+    const hotkey = parts.join('+')
+    setHotkeyInput(hotkey)
+    setHotkeyRecording(false)
+
+    if (VALID_HOTKEY.test(hotkey)) {
+      setHotkeyError('')
+      update({ hotkey })
+    } else {
+      setHotkeyError('Must include a modifier (Ctrl, Cmd, Alt, Shift)')
+    }
+  }
+
 
   if (!settings) return (
     <div className="flex items-center justify-center h-full text-stone-500 text-sm">Loading…</div>
@@ -83,8 +115,38 @@ export default function App() {
       </div>
 
       <div className="flex-1 overflow-y-auto px-4">
+
+        {/* General section */}
+        <div className="mt-4 mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">General</div>
+        <div className="rounded-lg bg-stone-800/50 px-3">
+          <Row
+            icon={<LogIn className="h-4 w-4" />}
+            label="Launch at login"
+            description="Start automatically when you log in"
+          >
+            <Toggle checked={settings.launchAtLogin} onChange={(v) => update({ launchAtLogin: v })} />
+          </Row>
+          <Row
+            icon={<Keyboard className="h-4 w-4" />}
+            label="Hotkey"
+            description={hotkeyError || 'Global shortcut to open the overlay'}
+          >
+            <input
+              ref={hotkeyRef}
+              value={hotkeyRecording ? 'Press keys…' : hotkeyInput}
+              onFocus={() => setHotkeyRecording(true)}
+              onBlur={() => { setHotkeyRecording(false); setHotkeyInput(settings.hotkey) }}
+              onKeyDown={handleHotkeyKeyDown}
+              readOnly
+              className={`w-36 text-center text-sm px-2 py-1 rounded border focus:outline-none cursor-pointer select-none
+                ${hotkeyRecording ? 'bg-blue-900/40 border-blue-500 text-blue-300' : 'bg-stone-700 border-stone-600 text-stone-100'}
+                ${hotkeyError ? 'border-red-500' : ''}`}
+            />
+          </Row>
+        </div>
+
         {/* Capture section */}
-        <div className="mt-4 mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">Capture</div>
+        <div className="mt-5 mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">Capture</div>
         <div className="rounded-lg bg-stone-800/50 px-3">
           <Row
             icon={<Image className="h-4 w-4" />}
@@ -110,7 +172,7 @@ export default function App() {
           </Row>
         </div>
 
-        {/* History section */}
+{/* History section */}
         <div className="mt-5 mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">History</div>
         <div className="rounded-lg bg-stone-800/50 px-3">
           <Row
@@ -126,6 +188,8 @@ export default function App() {
             </button>
           </Row>
         </div>
+
+        <div className="h-4" />
       </div>
 
       {/* Footer */}
