@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react'
-import { Pin, PinOff, Trash2 } from 'lucide-react'
+import { Pin, PinOff, Trash } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { Entry } from '@/types'
@@ -41,7 +41,7 @@ const EntryItem = forwardRef<HTMLLIElement, Props>(function EntryItem(
             src={entry.content}
             alt="clipboard"
           />
-          <span className="flex-1 text-xs text-muted-foreground italic truncate">Image</span>
+          <span className="flex-1 text-xs text-stone-400 italic truncate">Image</span>
         </>
       ) : (
         <span className="flex-1 text-sm truncate text-foreground">
@@ -55,7 +55,7 @@ const EntryItem = forwardRef<HTMLLIElement, Props>(function EntryItem(
           size="icon"
           title={entry.pinned ? 'Unpin' : 'Pin'}
           onClick={(e) => { e.stopPropagation(); onPin(entry.id, !entry.pinned) }}
-          className={cn('h-6 w-6', entry.pinned && 'text-primary')}
+          className={cn('h-6 w-6 hover:bg-transparent! hover:text-green-400', entry.pinned && 'hover:text-red-400')}
         >
           {entry.pinned ? <PinOff className='h-4 w-4' /> : <Pin className="h-4 w-4" />}
         </Button>
@@ -64,9 +64,9 @@ const EntryItem = forwardRef<HTMLLIElement, Props>(function EntryItem(
           size="icon"
           title="Delete"
           onClick={(e) => { e.stopPropagation(); onDelete(entry.id) }}
-          className="h-6 w-6 hover:text-destructive"
+          className="h-6 w-6 hover:text-red-400 hover:bg-transparent!"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash className="h-4 w-4" />
         </Button>
       </div>
     </li>
