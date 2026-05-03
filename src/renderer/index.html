@@ -2,34 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
   <title>Clipboard Manager</title>
-  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div id="app">
-    <div class="search-bar">
-      <span class="search-icon">🔍</span>
-      <input
-        type="text"
-        id="search"
-        placeholder="Search clipboard history..."
-        autocomplete="off"
-        spellcheck="false"
-      />
-    </div>
-    <div id="list-container">
-      <div id="pinned-section" class="section hidden">
-        <div class="section-label">Pinned</div>
-        <ul id="pinned-list" class="entry-list"></ul>
-      </div>
-      <div class="section-divider hidden" id="divider"></div>
-      <div id="recent-section" class="section">
-        <ul id="recent-list" class="entry-list"></ul>
-      </div>
-    </div>
-    <div id="empty-state" class="empty-state hidden">No clipboard entries yet.</div>
-  </div>
-  <script src="renderer.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/main.tsx"></script>
 </body>
 </html>

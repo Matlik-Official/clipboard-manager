@@ -1,7 +1,7 @@
-const { autoUpdater } = require('electron-updater')
-const { dialog } = require('electron')
+import { autoUpdater } from 'electron-updater'
+import { dialog } from 'electron'
 
-function initUpdater() {
+export function initUpdater() {
   autoUpdater.autoDownload = false
 
   autoUpdater.on('update-available', (info) => {
@@ -9,7 +9,7 @@ function initUpdater() {
       type: 'info',
       title: 'Update available',
       message: `Version ${info.version} is available. Download now?`,
-      buttons: ['Download', 'Later']
+      buttons: ['Download', 'Later'],
     }).then(({ response }) => {
       if (response === 0) autoUpdater.downloadUpdate()
     })
@@ -21,5 +21,3 @@ function initUpdater() {
 
   autoUpdater.checkForUpdates().catch(() => {})
 }
-
-module.exports = { initUpdater }

@@ -13,7 +13,7 @@ Core loop: watch the OS clipboard → store entries in SQLite → surface them v
 **Tech stack**
 - Runtime: Node.js (use `node:sqlite` built-in — no `better-sqlite3`)
 - Framework: Electron (latest stable)
-- UI: Vanilla HTML/CSS in `src/renderer/` — no frontend frameworks
+- UI: React (with Vite) in `src/renderer/` — JSX components, no CSS-in-JS
 - Paste simulation: `uiohook-napi`
 - Auto-update: `electron-updater` with `autoDownload: false` (user must confirm)
 
@@ -25,7 +25,8 @@ Core loop: watch the OS clipboard → store entries in SQLite → surface them v
 clipboard/
 ├── CLAUDE.md                  ← you are here
 ├── package.json
-├── forge.config.js            ← Electron Forge config for packaging
+├── forge.config.js            ← Electron Forge config (Vite plugin)
+├── vite.config.js             ← Vite config for renderer
 ├── src/
 │   ├── main/
 │   │   ├── index.js           ← main process entry, window + tray setup
@@ -34,9 +35,11 @@ clipboard/
 │   │   ├── poller.js          ← clipboard polling loop
 │   │   └── updater.js         ← electron-updater, autoDownload: false
 │   └── renderer/
-│       ├── index.html
-│       ├── style.css
-│       └── renderer.js        ← IPC calls to main, UI logic
+│       ├── index.html         ← Vite entry HTML
+│       ├── main.jsx           ← React root mount
+│       ├── App.jsx            ← root component
+│       ├── components/        ← UI components
+│       └── style.css          ← global styles
 ├── assets/
 │   └── icon.png               ← tray icon (16x16 or 32x32 PNG)
 └── test/

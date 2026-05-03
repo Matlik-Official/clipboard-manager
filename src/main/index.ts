@@ -1,13 +1,15 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, screen, clipboard, nativeImage } = require('electron')
-const path = require('path')
-const db = require('./db')
-const ClipboardPoller = require('./poller')
+import { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, screen, clipboard, nativeImage } from 'electron'
+import path from 'path'
+import * as db from './db'
+import ClipboardPoller from './poller'
 
-let mainWindow = null
-let tray = null
-let poller = null
-let isQuitting = false
-let uiohook = null
+declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string
+declare const MAIN_WINDOW_VITE_NAME: string
+
+let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let poller: ClipboardPoller | null = null
+let uiohook: any = null
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -18,7 +20,7 @@ function createWindow() {
     alwaysOnTop: true,
     skipTaskbar: true,
     resizable: false,
-    focusable: false,
+    focusable: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -26,58 +28,30 @@ function createWindow() {
     },
   })
 
-  mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL)
+  } else {
+    mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`))
+  }
+
+  mainWindow.on('blur', () => hideOverlay())
 }
 
 function showOverlay() {
+  if (!mainWindow) return
   const { x, y } = screen.getCursorScreenPoint()
   const { workArea } = screen.getDisplayNearestPoint({ x, y })
   const wx = Math.min(x, workArea.x + workArea.width - 480)
   const wy = Math.min(y, workArea.y + workArea.height - 520)
   mainWindow.setPosition(Math.max(wx, workArea.x), Math.max(wy, workArea.y))
-  mainWindow.show()
+  mainWindow.showInactive()
   mainWindow.moveTop()
-  // Delay watcher so the hotkey's own keydown doesn't immediately close the overlay
-  setTimeout(startClickWatcher, 300)
 }
 
 function hideOverlay() {
-  mainWindow.hide()
-  stopClickWatcher()
+  mainWindow?.hide()
 }
 
-function startClickWatcher() {
-  if (!uiohook) return
-  uiohook.on('mousedown', onGlobalMouseDown)
-  uiohook.on('keydown', onGlobalKeyDown)
-}
-
-function stopClickWatcher() {
-  if (!uiohook) return
-  uiohook.removeListener('mousedown', onGlobalMouseDown)
-  uiohook.removeListener('keydown', onGlobalKeyDown)
-}
-
-function onGlobalKeyDown(e) {
-  // ignore modifier-only keypresses and the hotkey itself
-  const { UiohookKey } = require('uiohook-napi')
-  const modifiers = new Set([
-    UiohookKey.Ctrl, UiohookKey.CtrlRight,
-    UiohookKey.Alt, UiohookKey.AltRight,
-    UiohookKey.Shift, UiohookKey.ShiftRight,
-    UiohookKey.Meta, UiohookKey.MetaRight,
-  ])
-  if (modifiers.has(e.keycode)) return
-  hideOverlay()
-}
-
-function onGlobalMouseDown(e) {
-  if (!mainWindow?.isVisible()) return
-  const [wx, wy] = mainWindow.getPosition()
-  const [ww, wh] = mainWindow.getSize()
-  const inside = e.x >= wx && e.x <= wx + ww && e.y >= wy && e.y <= wy + wh
-  if (!inside) hideOverlay()
-}
 
 function buildTrayMenu() {
   const paused = poller?.isPaused() ?? false
@@ -85,12 +59,9 @@ function buildTrayMenu() {
     {
       label: paused ? 'Resume capturing' : 'Pause capturing',
       click: () => {
-        if (paused) {
-          poller.resume()
-        } else {
-          poller.pause()
-        }
-        tray.setContextMenu(buildTrayMenu())
+        if (paused) poller?.resume()
+        else poller?.pause()
+        tray?.setContextMenu(buildTrayMenu())
       },
     },
     {
@@ -101,10 +72,7 @@ function buildTrayMenu() {
       },
     },
     { type: 'separator' },
-    {
-      label: 'Quit',
-      click: () => app.quit(),
-    },
+    { label: 'Quit', click: () => app.quit() },
   ])
 }
 
@@ -114,45 +82,39 @@ function createTray() {
   tray.setToolTip('Clipboard Manager')
   tray.setContextMenu(buildTrayMenu())
   tray.on('click', () => {
-    if (mainWindow?.isVisible()) {
-      mainWindow.hide()
-    } else {
-      showOverlay()
-    }
+    if (mainWindow?.isVisible()) mainWindow.hide()
+    else showOverlay()
   })
 }
 
 function registerShortcut() {
   const shortcut = process.platform === 'darwin' ? 'Cmd+Shift+V' : 'Ctrl+Shift+V'
   globalShortcut.register(shortcut, () => {
-    if (mainWindow?.isVisible()) {
-      hideOverlay()
-    } else {
-      showOverlay()
-    }
+    if (mainWindow?.isVisible()) hideOverlay()
+    else showOverlay()
   })
   globalShortcut.register('Escape', () => {
     if (mainWindow?.isVisible()) hideOverlay()
   })
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
 function registerIpcHandlers() {
-  ipcMain.handle('entries:list', (_event, opts = {}) => {
+  ipcMain.handle('entries:list', (_event, opts: { search?: string; limit?: number } = {}) => {
     const search = typeof opts.search === 'string' ? opts.search : undefined
     const limit = typeof opts.limit === 'number' ? opts.limit : 100
     return db.list({ search, limit })
   })
 
-  ipcMain.handle('entries:pin', (_event, opts = {}) => {
+  ipcMain.handle('entries:pin', (_event, opts: { id?: number; pinned?: boolean } = {}) => {
     if (typeof opts.id !== 'number') return
     db.setPin(opts.id, !!opts.pinned)
   })
 
-  ipcMain.handle('entries:delete', (_event, opts = {}) => {
+  ipcMain.handle('entries:delete', (_event, opts: { id?: number } = {}) => {
     if (typeof opts.id !== 'number') return
     db.remove(opts.id)
   })
@@ -165,12 +127,19 @@ function registerIpcHandlers() {
     hideOverlay()
   })
 
-  ipcMain.handle('paste:select', async (_event, opts = {}) => {
+  ipcMain.handle('paste:select', async (_event, opts: { id?: number } = {}) => {
     if (typeof opts.id !== 'number') return
     const entry = db.getById(opts.id)
     if (!entry) return
 
-    clipboard.writeText(entry.content)
+    if (entry.type === 'image') {
+      const base64 = entry.content.replace(/^data:image\/png;base64,/, '')
+      const img = nativeImage.createFromBuffer(Buffer.from(base64, 'base64'))
+      clipboard.writeImage(img)
+    } else {
+      clipboard.writeText(entry.content)
+    }
+
     hideOverlay()
     await sleep(80)
 
@@ -178,7 +147,7 @@ function registerIpcHandlers() {
       const { UiohookKey } = require('uiohook-napi')
       const mod = process.platform === 'darwin' ? UiohookKey.Meta : UiohookKey.Ctrl
       uiohook.keyTap(UiohookKey.V, [mod])
-    } catch (err) {
+    } catch (err: any) {
       console.error('uiohook-napi paste failed:', err.message)
     }
   })
@@ -203,7 +172,6 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', () => {
-  isQuitting = true
   poller?.pause()
   uiohook?.stop()
   globalShortcut.unregisterAll()
