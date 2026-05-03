@@ -9,7 +9,7 @@ interface Props {
 
 export default function SearchBar({ value, onChange }: Props) {
   return (
-    <div className="flex items-center gap-4 p-4 py-2 border-b border-stone-800 bg-stone-900 text-stone-200 ">
+    <div className="flex items-center gap-4 p-4 py-2 bg-stone-900 text-stone-200">
       <Search className="h-4 w-4 shrink-0" />
       <Input
         value={value}

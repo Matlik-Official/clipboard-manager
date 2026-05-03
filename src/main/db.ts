@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import path from 'path'
 import { app } from 'electron'
+import { load as loadSettings } from './settings'
 
 export interface Entry {
   id: number
@@ -39,7 +40,14 @@ function getDb(): DatabaseSync {
 }
 
 export function insert(content: string, type: 'text' | 'image' = 'text') {
-  getDb().prepare('INSERT INTO entries (content, type, created_at) VALUES (?, ?, ?)').run(content, type, Date.now())
+  const d = getDb()
+  d.prepare('INSERT INTO entries (content, type, created_at) VALUES (?, ?, ?)').run(content, type, Date.now())
+  const { maxEntries } = loadSettings()
+  d.prepare(`
+    DELETE FROM entries WHERE id IN (
+      SELECT id FROM entries WHERE pinned = 0 ORDER BY created_at DESC LIMIT -1 OFFSET ?
+    )
+  `).run(maxEntries)
 }
 
 export function list({ search, limit = 100 }: { search?: string; limit?: number } = {}): Entry[] {

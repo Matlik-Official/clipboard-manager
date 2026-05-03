@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('clipboard', {
     ipcRenderer.invoke('paste:select', opts),
   hideOverlay: () =>
     ipcRenderer.invoke('overlay:hide'),
+  openSettings: () =>
+    ipcRenderer.invoke('overlay:open-settings'),
   onNewEntry: (cb: () => void) => {
     ipcRenderer.on('new-entry', cb)
     return () => ipcRenderer.removeListener('new-entry', cb)

@@ -1,5 +1,6 @@
 import { clipboard, BrowserWindow } from 'electron'
 import type * as db from './db'
+import { load as loadSettings } from './settings'
 
 const IMAGE_SIZE_LIMIT = 2 * 1024 * 1024
 
@@ -37,16 +38,18 @@ export default class ClipboardPoller {
   private _tick() {
     const image = clipboard.readImage()
     if (!image.isEmpty()) {
-      const png = image.toPNG()
-      if (png.length <= IMAGE_SIZE_LIMIT) {
-        const hash = `${png.length}`
-        if (hash !== this._lastImageHash) {
-          this._lastImageHash = hash
-          this._lastText = null
-          const dataUrl = `data:image/png;base64,${png.toString('base64')}`
-          this._db.insert(dataUrl, 'image')
-          this._getWindow()?.webContents.send('new-entry')
-          return
+      if (loadSettings().captureImages) {
+        const png = image.toPNG()
+        if (png.length <= IMAGE_SIZE_LIMIT) {
+          const hash = `${png.length}`
+          if (hash !== this._lastImageHash) {
+            this._lastImageHash = hash
+            this._lastText = null
+            const dataUrl = `data:image/png;base64,${png.toString('base64')}`
+            this._db.insert(dataUrl, 'image')
+            this._getWindow()?.webContents.send('new-entry')
+            return
+          }
         }
       }
       return

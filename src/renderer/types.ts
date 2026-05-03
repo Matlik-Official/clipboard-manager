@@ -13,6 +13,7 @@ export interface ClipboardAPI {
   clearEntries: () => Promise<void>
   pasteSelect: (opts: { id: number }) => Promise<void>
   hideOverlay: () => Promise<void>
+  openSettings: () => Promise<void>
   onNewEntry: (cb: () => void) => () => void
   onClearHistory: (cb: () => void) => () => void
 }

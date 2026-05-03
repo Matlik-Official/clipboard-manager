@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import SearchBar from './components/SearchBar'
 import EntryList from './components/EntryList'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Settings } from 'lucide-react'
 import type { Entry } from '@/types'
 
 const api = window.clipboard
@@ -76,7 +77,18 @@ export default function App() {
 
   return (
     <div className="flex flex-col h-screen bg-stone-900">
-      <SearchBar value={search} onChange={handleSearch} />
+      <div className="flex items-center border-b border-border">
+        <div className="flex-1">
+          <SearchBar value={search} onChange={handleSearch} />
+        </div>
+        <button
+          onClick={() => api.openSettings()}
+          className="p-2 mr-1 text-muted-foreground hover:text-foreground transition-colors"
+          title="Settings"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+      </div>
 
       <ScrollArea className="flex-1">
         {entries.length === 0 && (

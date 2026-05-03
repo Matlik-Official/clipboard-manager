@@ -33,11 +33,20 @@ module.exports = {
             config: 'vite.preload.config.js',
             target: 'preload',
           },
+          {
+            entry: 'src/main/preload-settings.ts',
+            config: 'vite.preload.config.js',
+            target: 'preload',
+          },
         ],
         renderer: [
           {
             name: 'main_window',
             config: 'vite.renderer.config.js',
+          },
+          {
+            name: 'settings_window',
+            config: 'vite.settings.config.js',
           },
         ],
       },

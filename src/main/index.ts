@@ -1,12 +1,16 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, screen, clipboard, nativeImage } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, screen, clipboard, nativeImage, shell } from 'electron'
 import path from 'path'
 import * as db from './db'
+import * as settingsStore from './settings'
 import ClipboardPoller from './poller'
 
 declare const MAIN_WINDOW_VITE_DEV_SERVER_URL: string
 declare const MAIN_WINDOW_VITE_NAME: string
+declare const SETTINGS_WINDOW_VITE_DEV_SERVER_URL: string
+declare const SETTINGS_WINDOW_VITE_NAME: string
 
 let mainWindow: BrowserWindow | null = null
+let settingsWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let poller: ClipboardPoller | null = null
 let uiohook: any = null
@@ -34,7 +38,42 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`))
   }
 
-  mainWindow.on('blur', () => hideOverlay())
+  mainWindow.on('blur', () => {
+    // Don't hide if settings window just opened
+    if (!settingsWindow?.isFocused()) hideOverlay()
+  })
+}
+
+function createSettingsWindow() {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.focus()
+    return
+  }
+
+  settingsWindow = new BrowserWindow({
+    width: 520,
+    height: 480,
+    title: 'Settings',
+    show: false,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload-settings.js'),
+    },
+  })
+
+  if (SETTINGS_WINDOW_VITE_DEV_SERVER_URL) {
+    settingsWindow.loadURL(SETTINGS_WINDOW_VITE_DEV_SERVER_URL)
+  } else {
+    settingsWindow.loadFile(path.join(__dirname, `../renderer/${SETTINGS_WINDOW_VITE_NAME}/index.html`))
+  }
+
+  settingsWindow.once('ready-to-show', () => settingsWindow?.show())
+  settingsWindow.on('closed', () => { settingsWindow = null })
 }
 
 function showOverlay() {
@@ -44,14 +83,13 @@ function showOverlay() {
   const wx = Math.min(x, workArea.x + workArea.width - 480)
   const wy = Math.min(y, workArea.y + workArea.height - 520)
   mainWindow.setPosition(Math.max(wx, workArea.x), Math.max(wy, workArea.y))
-  mainWindow.showInactive()
+  mainWindow.show()
   mainWindow.moveTop()
 }
 
 function hideOverlay() {
   mainWindow?.hide()
 }
-
 
 function buildTrayMenu() {
   const paused = poller?.isPaused() ?? false
@@ -71,6 +109,8 @@ function buildTrayMenu() {
         mainWindow?.webContents.send('clear-history')
       },
     },
+    { type: 'separator' },
+    { label: 'Settings', click: () => createSettingsWindow() },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ])
@@ -121,11 +161,22 @@ function registerIpcHandlers() {
 
   ipcMain.handle('entries:clear', () => {
     db.clearAll()
+    mainWindow?.webContents.send('clear-history')
   })
 
-  ipcMain.handle('overlay:hide', () => {
-    hideOverlay()
+  ipcMain.handle('overlay:hide', () => hideOverlay())
+
+  ipcMain.handle('overlay:open-settings', () => createSettingsWindow())
+
+  ipcMain.handle('settings:close', () => settingsWindow?.close())
+
+  ipcMain.handle('settings:get', () => settingsStore.load())
+
+  ipcMain.handle('settings:set', (_event, patch: Partial<settingsStore.Settings>) => {
+    return settingsStore.patch(patch)
   })
+
+  ipcMain.handle('settings:version', () => app.getVersion())
 
   ipcMain.handle('paste:select', async (_event, opts: { id?: number } = {}) => {
     if (typeof opts.id !== 'number') return
